@@ -14,7 +14,7 @@
 #include	<errno.h>
 #include	<semaphore.h>
 
-#if defined(__NetBSD__) || defined(LINUX_AMD64) || defined(LINUX_ARM) || defined(LINUX_ARM64)
+#if defined(__NetBSD__) || defined(LINUX_AMD64) || defined(LINUX_ARM) || defined(LINUX_ARM64) || defined(__APPLE__)
 #include	<sched.h>
 #define pthread_yield() (sched_yield())
 #endif
@@ -23,10 +23,64 @@
 #define PTHREAD_STACK_MIN ((size_t)sysconf(_SC_THREAD_STACK_MIN))
 #endif
 
+#ifdef __APPLE__
+/*
+ * Darwin does not implement unnamed POSIX semaphores
+ * (sem_init fails with ENOSYS), so make a counting
+ * semaphore from a mutex and a condition variable.
+ */
+typedef struct Sem Sem;
+struct Sem {
+	pthread_mutex_t	m;
+	pthread_cond_t	c;
+	int	v;
+};
+
+static void
+seminit(Sem *s)
+{
+	pthread_mutex_init(&s->m, nil);
+	pthread_cond_init(&s->c, nil);
+	s->v = 0;
+}
+
+static void
+semdestroy(Sem *s)
+{
+	pthread_cond_destroy(&s->c);
+	pthread_mutex_destroy(&s->m);
+}
+
+static int
+semwait(Sem *s)
+{
+	pthread_mutex_lock(&s->m);
+	while(s->v == 0)
+		pthread_cond_wait(&s->c, &s->m);
+	s->v--;
+	pthread_mutex_unlock(&s->m);
+	return 0;
+}
+
+static void
+sempost(Sem *s)
+{
+	pthread_mutex_lock(&s->m);
+	s->v++;
+	pthread_cond_signal(&s->c);
+	pthread_mutex_unlock(&s->m);
+}
+#else
+typedef sem_t Sem;
+#define	seminit(s)	sem_init((s), 0, 0)
+#define	semdestroy(s)	sem_destroy(s)
+#define	semwait(s)	sem_wait(s)
+#define	sempost(s)	sem_post(s)
+#endif
 
 typedef struct Osdep Osdep;
 struct Osdep {
-	sem_t	sem;
+	Sem	sem;
 	pthread_t	self;
 };
 
@@ -76,7 +130,7 @@ pexit(char *msg, int t)
 	free(p->prog);
 	os = p->os;
 	if(os != nil){
-		sem_destroy(&os->sem);
+		semdestroy(&os->sem);
 		free(os);
 	}
 	free(p);
@@ -94,6 +148,7 @@ tramp(void *arg)
 	os->self = pthread_self();
 	if(pthread_setspecific(prdakey, arg))
 		panic("set specific data failed in tramp\n");
+#ifdef __linux__
 	if(0){
 		pthread_attr_t attr;
 		memset(&attr, 0, sizeof(attr));
@@ -102,6 +157,7 @@ tramp(void *arg)
 		pthread_attr_getstacksize(&attr, &s);
 		print("stack size = %d\n", s);
 	}
+#endif
 	p->func(p->arg);
 	pexit("{Tramp}", 0);
 	return nil;
@@ -128,7 +184,7 @@ kproc(char *name, void (*func)(void*), void *arg, int flags)
 	if(os == nil)
 		panic("kproc: no memory");
 	os->self = 0;	/* set by tramp */
-	sem_init(&os->sem, 0, 0);
+	seminit(&os->sem);
 	p->os = os;
 
 	if(flags & KPDUPPG) {
@@ -172,8 +228,16 @@ kproc(char *name, void (*func)(void*), void *arg, int flags)
 		panic("pthread_attr_init failed");
 	if(flags & KPX11)
 		pthread_attr_setstacksize(&attr, 512*1024);	/* could be a parameter */
-	else if(KSTACK > 0)
-		pthread_attr_setstacksize(&attr, (KSTACK < PTHREAD_STACK_MIN? PTHREAD_STACK_MIN: KSTACK)+1024);
+	else if(KSTACK > 0){
+		size_t ss;
+
+		ss = (KSTACK < PTHREAD_STACK_MIN? PTHREAD_STACK_MIN: KSTACK)+1024;
+#ifdef __APPLE__
+		/* Darwin rejects (EINVAL) sizes that are not a multiple of the page size */
+		ss = (ss + getpagesize() - 1) & ~((size_t)getpagesize() - 1);
+#endif
+		pthread_attr_setstacksize(&attr, ss);
+	}
 	pthread_attr_setinheritsched(&attr, PTHREAD_INHERIT_SCHED);
 	pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
 	if(pthread_create(&thread, &attr, tramp, p))
@@ -200,8 +264,8 @@ osblock(void)
 
 	DP("osblock %d %s\n", errno, strerror(errno));
 	os = up->os;
-	while(i=sem_wait(&os->sem)){
-		DP("osblock sem_wait returned %d, errno %d %s\n",i, errno, strerror(errno));
+	while(i=semwait(&os->sem)){
+		DP("osblock semwait returned %d, errno %d %s\n",i, errno, strerror(errno));
 	}	/* retry on signals (which shouldn't happen) */
 }
 
@@ -211,7 +275,7 @@ osready(Proc *p)
 	Osdep *os;
 
 	os = p->os;
-	sem_post(&os->sem);
+	sempost(&os->sem);
 }
 
 void

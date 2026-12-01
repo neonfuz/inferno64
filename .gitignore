@@ -10,6 +10,7 @@ obj.map
 vc*.pdb
 *.a
 emu/Linux/o.emu-g
+emu/MacOSX/o.emu-g
 utils/mk/mk
 
 # yacc artifacts
@@ -193,6 +194,8 @@ y.debug
 /MacOSX/power/bin
 /MacOSX/power/include
 /MacOSX/power/lib
+/MacOSX/arm64/bin
+/MacOSX/arm64/lib
 /NetBSD/386/bin
 /NetBSD/386/include
 /NetBSD/386/lib

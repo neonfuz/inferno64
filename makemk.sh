@@ -13,6 +13,13 @@ SYSTARG=Linux
 OBJTYPE=${objtype:-arm64}
 SYSTYPE=posix
 
+# mkconfig takes OBJTYPE from $objtype, which mk will also need later;
+# check before reading mkconfig, whose includes need it
+if [ -z "$objtype" ] && grep -q '^OBJTYPE=\$objtype' mkconfig; then
+	echo "makemk.sh: set objtype first, eg: export objtype=amd64 (or arm64)" >&2
+	exit 1
+fi
+
 # if you have already changed mkconfig from the distribution, we'll use the definitions from that
 grep -s 'SYSTARG=Plan9' mkconfig || . ./mkconfig
 

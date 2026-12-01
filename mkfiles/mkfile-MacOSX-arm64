@@ -1,0 +1,38 @@
+TARGMODEL=	Posix
+TARGSHTYPE=	sh
+CPUS=		arm64
+
+O=		o
+OS=		o
+
+AR=		ar
+ARFLAGS=	ruvs
+
+AS=		cc -c
+ASFLAGS=
+
+#	-fwrapv: Limbo integer arithmetic relies on two's complement wraparound
+#	-fno-strict-aliasing: the interpreter and libraries type-pun freely
+CC=		cc -c
+CFLAGS=		-g\
+		-O\
+		-fwrapv\
+		-fno-strict-aliasing\
+		-Wuninitialized -Wunused-variable -Wreturn-type -Wimplicit\
+		-Wno-parentheses -Wno-dangling-else -Wno-pointer-sign\
+		-Wno-switch -Wno-tautological-compare -Wno-string-plus-int\
+		-Wno-deprecated-declarations -Wno-deprecated-non-prototype\
+		-Wno-unused-value -Wno-empty-body -Wno-unknown-pragmas\
+		-I$ROOT/MacOSX/arm64/include\
+		-I$ROOT/include\
+		-DMACOSX_ARM64\
+		-DSQLITE_OS_INFERNO\
+
+ANSICPP=
+LD=		cc
+LDFLAGS=
+
+SYSLIBS=	-lm
+
+YACC=		iyacc
+YFLAGS=		-d

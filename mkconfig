@@ -19,7 +19,11 @@ CONF=emu
 #
 #	Except for building kernels, SYSTARG must always be the same as SYSHOST
 #
-SYSHOST=Linux		# build system OS type (Hp, Inferno, Irix, Linux, MacOSX, Nt, Plan9, Solaris)
+#	SYSHOST is taken from uname (Darwin is called MacOSX here); replace
+#	the command with a fixed name if uname is unavailable (eg, building
+#	inside Inferno)
+#
+SYSHOST=`uname -s | sed s/Darwin/MacOSX/`	# build system OS type (Hp, Inferno, Irix, Linux, MacOSX, Nt, Plan9, Solaris)
 SYSTARG=$SYSHOST	# target system OS type (Hp, Inferno, Irix, Linux, Nt, Plan9, Solaris)
 
 #

@@ -31,3 +31,19 @@ $ emu
 ; wm/wm&
 ```
 
+### macOS (Apple silicon)
+
+Install the Xcode command line tools (`xcode-select --install`) and [XQuartz](https://www.xquartz.org); graphics go through X11. `mkconfig` picks the MacOSX host automatically. Then in the root folder of the repo,
+```
+$ export ROOT=$PWD
+$ export objtype=arm64
+$ export PATH=$PATH:$ROOT/MacOSX/$objtype/bin
+$ ./makemk.sh
+$ mk mkdirs
+$ mk install
+$ emu -g1024x768 wm/wm
+```
+In XQuartz's settings, turn on Input → "Emulate three button mouse" so that Option-click and Command-click give Inferno's middle and right buttons.
+
+Current limitations of the macOS port: Dis runs in the interpreter only (macOS will not map memory writable and executable at once, so the arm64 JIT first needs `MAP_JIT` support), and there is no audio device.
+

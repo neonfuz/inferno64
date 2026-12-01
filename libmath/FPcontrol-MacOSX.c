@@ -2,6 +2,7 @@
 #include "mathi.h"
 
 #include <stdio.h>
+#include <fenv.h>
 
 void
 FPinit(void)
@@ -9,6 +10,24 @@ FPinit(void)
 	ulong fcr9 = FPPDBL|FPRNR|FPINVAL|FPZDIV|FPUNFL|FPOVFL;
 	setfsr(0);	/* Clear pending exceptions */
 	setfcr(fcr9);
+}
+
+/*
+ * emu saves and restores the FP environment when switching
+ * between Dis threads.  The old 386 and power MacOSX ports did
+ * this in assembler; use <fenv.h> as libmath/FPcontrol-Linux.c does.
+ * FPU in MacOSX/arm64/include/emu.h must be large enough for fenv_t.
+ */
+void
+FPsave(void *envp)
+{
+	fegetenv((fenv_t*)envp);
+}
+
+void
+FPrestore(void *envp)
+{
+	fesetenv((fenv_t*)envp);
 }
 
 ulong

@@ -193,7 +193,21 @@ makesharedfb(void)
 	}
 
 	shminfo->shmid = shmget(IPC_PRIVATE, img->bytes_per_line * img->height, IPC_CREAT|0777);
+	if(shminfo->shmid < 0) {
+		/* eg, larger than kern.sysv.shmmax (4MB by default on macOS) */
+		XDestroyImage(img);
+		free(shminfo);
+		clean_errhandlers();
+		return 0;
+	}
 	shminfo->shmaddr = img->data = shmat(shminfo->shmid, 0, 0);
+	if(shminfo->shmaddr == (char*)-1) {
+		shmctl(shminfo->shmid, IPC_RMID, 0);
+		XDestroyImage(img);
+		free(shminfo);
+		clean_errhandlers();
+		return 0;
+	}
 	shminfo->readOnly = True;
 
 	if(!XShmAttach(xdisplay, shminfo)) {

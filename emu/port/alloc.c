@@ -3,7 +3,7 @@
 #include "interp.h"
 #include "error.h"
 
-#if defined(LINUX_AMD64) || defined(LINUX_ARM64)
+#if defined(LINUX_AMD64) || defined(LINUX_ARM64) || defined(__APPLE__)
 #include "sys/mman.h"
 #endif
 
@@ -372,6 +372,14 @@ dopoolalloc(Pool *p, uintptr asize, uintptr pc)
 	p->nbrk++;
 #if defined(LINUX_AMD64)  || defined(LINUX_ARM64)
 	t = (Bhdr *) mmap(0, alloc, PROT_READ|PROT_WRITE|PROT_EXEC, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0);
+#elif defined(__APPLE__)
+	/*
+	 * Darwin on Apple silicon refuses writable+executable mappings
+	 * unless they are MAP_JIT, and MAP_JIT pages are writable by only
+	 * one thread at a time, so the heap cannot be executable.
+	 * The JIT (which builds code in the heap) is disabled in os.c.
+	 */
+	t = (Bhdr *) mmap(0, alloc, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANON, -1, 0);
 #else
 	t = (Bhdr *)sbrk(alloc);
 #endif
